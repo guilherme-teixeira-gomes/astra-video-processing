@@ -1,0 +1,21 @@
+# kubectl apply -k k8s/
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: astra
+resources:
+  - namespace.yaml
+  - config.yaml
+  - storage.yaml
+  - postgres.yaml
+  - redis.yaml
+  - rabbitmq.yaml
+  - mailpit.yaml
+  - api-service.yaml
+  - processor-service.yaml
+  - frontend.yaml
+configMapGenerator:
+  - name: db-init-script
+    files:
+      - init.sql
+generatorOptions:
+  disableNameSuffixHash: true

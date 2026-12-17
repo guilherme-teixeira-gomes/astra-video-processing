@@ -4,7 +4,8 @@
 # Uso:   docker compose up --build
 # Front: http://localhost:8080
 # API:   http://localhost:3000
-# RabbitMQ: http://localhost:15672 (guest/guest)
+# RabbitMQ: http://localhost:15682 (guest/guest)
+# Mailpit:  http://localhost:8025 (e-mails de erro)
 # Grafana:  http://localhost:3001 (admin/admin)
 
 services:
@@ -28,7 +29,9 @@ services:
 
   rabbitmq:
     image: rabbitmq:3-management
+    hostname: rabbitmq   # nome fixo: o RabbitMQ guarda os dados por hostname
     ports: ["5682:5672", "15682:15672"]
+    volumes: ["rabbitmq-data:/var/lib/rabbitmq"]   # mensagens persistentes sobrevivem a restart
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "ping"]
       interval: 10s
@@ -72,8 +75,9 @@ services:
       OUTPUT_DIR: /data/outputs
       NEW_RELIC_LICENSE_KEY: ${NEW_RELIC_LICENSE_KEY:-}
       NEW_RELIC_APP_NAME: astra-processor-service
-      # SMTP opcional para notificação de erro (deixe vazio = só loga)
-      SMTP_HOST: ""
+      # Notificação de erro por e-mail -> Mailpit (caixa de entrada em http://localhost:8025)
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
       PORT: 3100
     volumes: ["shared-data:/data"]
     depends_on:
@@ -81,6 +85,10 @@ services:
       rabbitmq: { condition: service_healthy }
       api-service: { condition: service_started }
     restart: on-failure
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["8025:8025"]   # UI web com os e-mails enviados (SMTP interno na 1025)
 
   frontend:
     build: ./frontend
@@ -92,7 +100,7 @@ services:
     image: prom/prometheus:latest
     ports: ["9090:9090"]
     volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     depends_on:
       - api-service
       - processor-service
@@ -103,9 +111,14 @@ services:
     environment:
       GF_SECURITY_ADMIN_PASSWORD: admin
       GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/astra.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
       - prometheus
 
 volumes:
   pgdata:
   shared-data:
+  rabbitmq-data:

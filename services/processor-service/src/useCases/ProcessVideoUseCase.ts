@@ -3,6 +3,7 @@ import { Video } from "../entities/Video";
 import { User } from "../entities/User";
 import { VideoProcessor } from "../services/videoProcessor";
 import { notifyError } from "../services/mailer";
+import { videosFailed } from "../services/metrics";
 
 interface Job {
   videoId: string;
@@ -39,6 +40,7 @@ export class ProcessVideoUseCase {
       video.status = "ERRO";
       video.errorMessage = reason;
       await repo.save(video);
+      videosFailed.inc();
 
       // Notifica o usuário por email
       try {
