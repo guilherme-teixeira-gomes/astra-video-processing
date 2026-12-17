@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import express from "express";
 import { AppDataSource } from "./database/data-source";
-import { startConsumer } from "./messaging/consumer";
+import { startConsumer, stopConsumer } from "./messaging/consumer";
 import { register } from "./services/metrics";
 
 const app = express();
@@ -16,9 +16,19 @@ const PORT = Number(process.env.PORT || 3100);
 async function bootstrap() {
   await AppDataSource.initialize();
   await startConsumer();
-  app.listen(PORT, () => {
+  const server = app.listen(PORT, () => {
     console.log(JSON.stringify({ level: "info", message: "processor-service iniciado", port: PORT }));
   });
+
+  const shutdown = async (signal: string) => {
+    console.log(JSON.stringify({ level: "info", message: "encerrando com segurança", signal }));
+    await stopConsumer();
+    server.close();
+    await AppDataSource.destroy().catch(() => undefined);
+    process.exit(0);
+  };
+  process.once("SIGTERM", () => void shutdown("SIGTERM"));
+  process.once("SIGINT", () => void shutdown("SIGINT"));
 }
 
 if (require.main === module) {

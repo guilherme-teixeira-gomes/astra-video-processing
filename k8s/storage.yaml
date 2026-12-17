@@ -1,0 +1,14 @@
+# Volume compartilhado entre api-service (grava uploads) e processor-service (lê o vídeo, grava o zip).
+# Em nuvem, use uma StorageClass ReadWriteMany (EFS, Azure Files, Filestore) ou troque por
+# armazenamento de objetos (S3/MinIO). No kind/minikube (1 nó), ReadWriteOnce é compartilhado
+# entre pods do mesmo nó.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: shared-data
+  namespace: astra
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 10Gi

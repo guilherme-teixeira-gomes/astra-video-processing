@@ -39,9 +39,18 @@ async function bootstrap() {
   await AppDataSource.initialize();
   await connectRabbitMQ();
   await connectRedis();
-  app.listen(PORT, () => {
+  const server = app.listen(PORT, () => {
     console.log(JSON.stringify({ level: "info", message: "api-service iniciado", port: PORT }));
   });
+
+  // Desligamento gracioso: termina as requisições em andamento antes de sair
+  const shutdown = (signal: string) => {
+    console.log(JSON.stringify({ level: "info", message: "encerrando com segurança", signal }));
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 25_000).unref();
+  };
+  process.once("SIGTERM", () => shutdown("SIGTERM"));
+  process.once("SIGINT", () => shutdown("SIGINT"));
 }
 
 if (require.main === module) {
