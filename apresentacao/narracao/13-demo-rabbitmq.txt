@@ -1,1 +1,0 @@
-No painel do RabbitMQ vemos a fila principal, já vazia, e a fila de mensagens mortas, com a mensagem que caiu lá no nosso teste de queda do banco.

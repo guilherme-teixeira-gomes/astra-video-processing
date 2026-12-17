@@ -1,1 +1,0 @@
-O ambiente está rodando com três réplicas do processor. Crio uma conta e faço login.
