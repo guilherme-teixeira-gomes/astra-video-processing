@@ -11,12 +11,30 @@ for (const d of [OUT, SHOTS, CLIPS, path.join(OUT, "slides")]) fs.mkdirSync(d, {
 const W = 1280, H = 720;
 const pause = (p, ms) => p.waitForTimeout(ms);
 (async () => {
-  const gen = (f, src) => fs.existsSync(path.join(CLIPS, f)) || execSync(`ffmpeg -loglevel error -y -f lavfi -i "${src}" -t 60 -pix_fmt yuv420p "${path.join(CLIPS, f)}"`);
-  gen("palestra-fiap.mp4", "testsrc2=size=1280x720:rate=30");
-  gen("aula-arquitetura.mp4", "mandelbrot=size=1280x720:rate=30");
   fs.writeFileSync(path.join(CLIPS, "video-corrompido.mp4"), "isto não é um vídeo\n");
-  await fetch("http://localhost:8025/api/v1/messages", { method: "DELETE" }).catch(() => {}); // caixa do Mailpit limpa
   const b = await chromium.launch({ channel: "chrome", headless: true });
+
+  // slides (renderizados primeiro: também viram um dos vídeos enviados na demo)
+  const s = await b.newPage({ viewport: { width: 1920, height: 1080 } });
+  await s.goto("file://" + path.join(__dirname, "slides.html"));
+  await s.waitForLoadState("networkidle"); await s.evaluate(() => document.fonts.ready);
+  for (const el of await s.locator("section.slide").all())
+    await el.screenshot({ path: path.join(OUT, "slides", (await el.getAttribute("id")) + ".png") });
+  await s.close();
+
+  // Vídeos enviados na demo — conteúdo real, para os frames do zip fazerem sentido:
+  //  1. a própria apresentação do ASTRA em vídeo (6s por slide)
+  //  2. os mesmos slides em ordem inversa (segundo vídeo, para mostrar o processamento em paralelo)
+  const sl = fs.readdirSync(path.join(OUT, "slides")).filter(f => /^s\d+\.png$/.test(f)).sort();
+  const slideshow = (lista, destino) => {
+    const txt = path.join(CLIPS, "slides.txt");
+    fs.writeFileSync(txt, lista.map(f => `file '${path.join(OUT, "slides", f)}'\nduration 6\n`).join("") + `file '${path.join(OUT, "slides", lista[lista.length - 1])}'\n`);
+    execSync(`ffmpeg -loglevel error -y -f concat -safe 0 -i "${txt}" -vf "scale=1280:720,fps=30,format=yuv420p" -c:v libx264 -crf 23 "${destino}"`);
+  };
+  slideshow(sl, path.join(CLIPS, "apresentacao-astra.mp4"));
+slideshow([...sl].reverse(), path.join(CLIPS, "tour-do-sistema.mp4"));
+
+  await fetch("http://localhost:8025/api/v1/messages", { method: "DELETE" }).catch(() => {}); // caixa do Mailpit limpa
   const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1.5,
     acceptDownloads: true });
   // Gravação via CDP screencast: cada frame com timestamp; a página ativa é a que está sendo gravada
@@ -66,7 +84,7 @@ const pause = (p, ms) => p.waitForTimeout(ms);
 
   // 2) upload múltiplo
   mark("upload");
-  await p.setInputFiles('input[type="file"]', ["palestra-fiap.mp4", "aula-arquitetura.mp4", "video-corrompido.mp4"].map(f => path.join(CLIPS, f)));
+  await p.setInputFiles('input[type="file"]', ["apresentacao-astra.mp4", "tour-do-sistema.mp4", "video-corrompido.mp4"].map(f => path.join(CLIPS, f)));
   await pause(p, 2500);
   await p.click('button:has-text("Enviar")');
   mark("processando");
@@ -80,13 +98,14 @@ const pause = (p, ms) => p.waitForTimeout(ms);
   mark("concluido");
 
   // 3) download do zip + galeria dos frames
-  const [dl] = await Promise.all([p.waitForEvent("download"), p.locator('button:has-text("Baixar .zip")').first().click()]);
+  const [dl] = await Promise.all([p.waitForEvent("download"), p.locator('.row', { has: p.locator('.row-name', { hasText: 'apresentacao-astra.mp4' }) }).locator('button:has-text("Baixar .zip")').first().click()]);
   const zip = path.join(OUT, "frames.zip"); await dl.saveAs(zip);
   const FR = path.join(OUT, "frames"); fs.rmSync(FR, { recursive: true, force: true }); fs.mkdirSync(FR);
   execSync(`unzip -q "${zip}" -d "${FR}"`);
-  const imgs = fs.readdirSync(FR).sort().slice(0, 24);
+  const todos = fs.readdirSync(FR).filter(f => f.endsWith(".png")).sort();
+  const imgs = Array.from({ length: Math.min(18, todos.length) }, (_, i) => todos[Math.floor(i * todos.length / Math.min(18, todos.length))]);
   fs.writeFileSync(path.join(FR, "index.html"), `<html><body style="margin:0;background:#111;font-family:Inter,sans-serif;color:#fff">
-    <div style="padding:28px 40px;font-size:22px">frames.zip — ${fs.readdirSync(FR).filter(f=>f.endsWith(".png")).length} frames extraídos (1 por segundo)</div>
+    <div style="padding:28px 40px;font-size:22px">Conteúdo do frames.zip — ${fs.readdirSync(FR).filter(f=>f.endsWith(".png")).length} frames extraídos (1 por segundo)</div>
     <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:10px;padding:0 40px">
     ${imgs.map(f=>`<div><img src="${f}" style="width:100%;border-radius:6px"><div style="font-size:13px;opacity:.6;margin-top:4px">${f}</div></div>`).join("")}</div></body></html>`);
   await pause(p, 1500);
@@ -125,12 +144,6 @@ const pause = (p, ms) => p.waitForTimeout(ms);
   console.log("frames:", frames.length);
   await ctx.close();
 
-  // slides
-  const s = await b.newPage({ viewport: { width: 1920, height: 1080 } });
-  await s.goto("file://" + path.join(__dirname, "slides.html"));
-  await s.waitForLoadState("networkidle"); await s.evaluate(() => document.fonts.ready);
-  for (const el of await s.locator("section.slide").all())
-    await el.screenshot({ path: path.join(OUT, "slides", (await el.getAttribute("id")) + ".png") });
   await b.close();
 
   execSync(`ffmpeg -loglevel error -y -f concat -safe 0 -i "${path.join(OUT, "list.txt")}" -vf "fps=30,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:white,format=yuv420p" -c:v libx264 -crf 20 "${path.join(OUT, "demo.mp4")}"`);
