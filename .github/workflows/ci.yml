@@ -1,55 +1,154 @@
-name: CI - ASTRA
+name: CI/CD - ASTRA
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
 
 jobs:
-  api-service:
-    name: API Service - Build & Test
+  # ───────────── CI: build + testes unitários/integração ─────────────
+  test:
+    name: Testes - ${{ matrix.service }}
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [api-service, processor-service]
     defaults:
       run:
-        working-directory: services/api-service
+        working-directory: services/${{ matrix.service }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+          cache-dependency-path: services/${{ matrix.service }}/package-lock.json
       - run: npm ci
       - name: Build (TypeScript)
         run: npm run build
-      - name: Testes + cobertura
+      - name: Testes + cobertura (falha abaixo do mínimo)
         run: npm run test:coverage
-
-  processor-service:
-    name: Processor Service - Build & Test
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: services/processor-service
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/upload-artifact@v4
         with:
-          node-version: 20
-      - run: npm ci
-      - name: Build (TypeScript)
-        run: npm run build
-      - name: Testes + cobertura
-        run: npm run test:coverage
+          name: coverage-${{ matrix.service }}
+          path: services/${{ matrix.service }}/coverage/lcov.info
 
-  docker-build:
-    name: Validar build das imagens Docker
+  # ───────────── CI: valida manifestos e script do banco ─────────────
+  lint-infra:
+    name: Validar manifestos k8s e Compose
     runs-on: ubuntu-latest
-    needs: [api-service, processor-service]
     steps:
       - uses: actions/checkout@v4
-      - name: Build imagem API Service
-        run: docker build -t astra-api-service ./services/api-service
-      - name: Build imagem Processor Service
-        run: docker build -t astra-processor-service ./services/processor-service
-      - name: Build imagem Frontend
-        run: docker build -t astra-frontend ./frontend
+      - name: Kustomize build
+        run: kubectl kustomize k8s/ > /dev/null
+      - name: init.sql do k8s igual ao de docs/
+        run: diff docs/init.sql k8s/init.sql
+      - name: docker compose config
+        run: docker compose config -q
+
+  # ───────────── CI: teste de ponta a ponta num cluster Kubernetes ─────────────
+  e2e-k8s:
+    name: E2E em Kubernetes (kind)
+    runs-on: ubuntu-latest
+    needs: [test, lint-infra]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build das imagens (mesmas tags dos manifestos em k8s/)
+        run: |
+          IMG=ghcr.io/guilherme-teixeira-gomes/astra
+          docker build -t $IMG-api-service:latest ./services/api-service
+          docker build -t $IMG-processor-service:latest ./services/processor-service
+          docker build -t $IMG-frontend:latest ./frontend
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: astra
+          config: k8s/kind-config.yaml
+      - name: Carregar imagens no cluster
+        run: |
+          for s in api-service processor-service frontend; do
+            kind load docker-image --name astra ghcr.io/guilherme-teixeira-gomes/astra-$s:latest
+          done
+      - name: Deploy (kubectl apply -k)
+        run: |
+          kubectl apply -k k8s/
+          kubectl -n astra rollout status statefulset/postgres --timeout=180s
+          kubectl -n astra wait --for=condition=available deploy --all --timeout=300s
+      - name: Smoke test (cadastro → upload → processamento → download)
+        run: ./scripts/smoke-test.sh http://localhost:30080/api
+      - name: Diagnóstico em caso de falha
+        if: failure()
+        run: |
+          kubectl -n astra get pods -o wide
+          kubectl -n astra describe pods | tail -100
+          kubectl -n astra logs deploy/api-service --all-containers --tail=50 || true
+          kubectl -n astra logs deploy/processor-service --all-containers --tail=50 || true
+
+  # ───────────── CD: publica as imagens no GitHub Container Registry ─────────────
+  publish:
+    name: Publicar imagens (GHCR)
+    runs-on: ubuntu-latest
+    needs: [e2e-k8s]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - { name: api-service, context: ./services/api-service }
+          - { name: processor-service, context: ./services/processor-service }
+          - { name: frontend, context: ./frontend }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nome da imagem
+        run: echo "IMG=${REGISTRY}/${GITHUB_REPOSITORY_OWNER,,}/astra-${{ matrix.name }}" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: |
+            ${{ env.IMG }}:latest
+            ${{ env.IMG }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  # ───────────── CD: deploy no cluster (se configurado) ─────────────
+  deploy:
+    name: Deploy no cluster
+    runs-on: ubuntu-latest
+    needs: [publish]
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy com a imagem do commit
+        env:
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+        run: |
+          if [ -z "$KUBE_CONFIG" ]; then
+            echo "::notice::Secret KUBE_CONFIG não configurado — imagens publicadas no GHCR, deploy no cluster pulado."
+            exit 0
+          fi
+          mkdir -p ~/.kube && echo "$KUBE_CONFIG" | base64 -d > ~/.kube/config
+          IMG=${REGISTRY}/${GITHUB_REPOSITORY_OWNER,,}/astra
+          kubectl apply -k k8s/
+          for s in api-service processor-service frontend; do
+            kubectl -n astra set image deploy/$s $s=$IMG-$s:${GITHUB_SHA}
+          done
+          kubectl -n astra rollout status deploy/api-service --timeout=300s
+          kubectl -n astra rollout status deploy/processor-service --timeout=300s
+          kubectl -n astra rollout status deploy/frontend --timeout=300s

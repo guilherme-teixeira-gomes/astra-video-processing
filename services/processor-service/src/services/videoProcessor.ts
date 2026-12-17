@@ -34,7 +34,11 @@ export class VideoProcessor {
         .outputOptions(["-vf", "fps=1"]) // 1 frame por segundo
         .output(path.join(framesDir, "frame-%04d.png"))
         .on("end", () => resolve())
-        .on("error", (err) => reject(new Error("Falha ao extrair frames: " + err.message)))
+        .on("error", (err) => {
+          // detalhe técnico vai para o log; o usuário recebe uma mensagem clara (sem caminhos internos)
+          console.error(JSON.stringify({ level: "error", message: "ffmpeg falhou", videoPath, error: err.message }));
+          reject(new Error("Não foi possível ler o vídeo: o arquivo é inválido, está corrompido ou usa um formato não suportado."));
+        })
         .run();
     });
   }

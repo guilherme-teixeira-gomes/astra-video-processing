@@ -1,0 +1,8 @@
+# Cluster local para testes:  kind create cluster --name astra --config k8s/kind-config.yaml
+# Expõe o frontend (NodePort 30080) em http://localhost:30080
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - { containerPort: 30080, hostPort: 30080 }
