@@ -1,1 +1,0 @@
-Agora envio três vídeos de uma vez, sendo que um deles está corrompido de propósito. A lista se atualiza sozinha. Os vídeos válidos são processados em paralelo, em réplicas diferentes, e o corrompido aparece como erro, com uma mensagem clara.
