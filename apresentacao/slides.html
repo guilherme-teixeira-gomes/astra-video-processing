@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>ASTRA — slides do vídeo</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#0a0a0a; --muted:#6b6b6b; --line:#e6e6e6; --soft:#f5f5f5; --ok:#0a0a0a; --err:#c62839; --accent:#ff6a00; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Inter, system-ui, sans-serif; color: var(--ink); background: #ddd; }
+  .slide { width: 1920px; height: 1080px; background: #fff; position: relative; overflow: hidden; padding: 110px 140px; margin-bottom: 20px; }
+  .kicker { font-size: 22px; letter-spacing: .32em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+  h1 { font-size: 84px; font-weight: 700; letter-spacing: -.02em; line-height: 1.05; margin-top: 22px; }
+  h2 { font-size: 60px; font-weight: 700; letter-spacing: -.015em; margin-top: 18px; }
+  .rule { width: 90px; height: 6px; background: var(--ink); margin: 34px 0 0; }
+  .foot { position: absolute; left: 140px; right: 140px; bottom: 60px; display: flex; justify-content: space-between; color: var(--muted); font-size: 20px; letter-spacing: .2em; }
+  .mono { font-family: "JetBrains Mono", monospace; }
+
+  /* capa */
+  .cover { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .cover img { width: 180px; }
+  .cover .wm { font-size: 120px; font-weight: 800; letter-spacing: .2em; margin-top: 40px; padding-left: .2em; }
+  .cover .sub { font-size: 26px; letter-spacing: .6em; color: var(--muted); font-weight: 300; margin-top: 8px; padding-left: .6em; }
+  .cover .tag { margin-top: 80px; font-size: 34px; font-weight: 500; }
+  .cover .tag2 { margin-top: 14px; font-size: 24px; color: var(--muted); }
+
+  /* problema */
+  .cols { display: grid; grid-template-columns: 1fr 120px 1fr; gap: 0; margin-top: 80px; align-items: center; }
+  .box { border: 2px solid var(--line); border-radius: 22px; padding: 44px 48px; }
+  .box h3 { font-size: 34px; margin-bottom: 26px; }
+  .box li { list-style: none; font-size: 28px; line-height: 1.4; padding: 10px 0 10px 44px; position: relative; color: #333; }
+  .box.bad li::before { content: "✕"; position: absolute; left: 0; color: var(--err); font-weight: 700; }
+  .box.good { border-color: var(--ink); background: var(--ink); color: #fff; }
+  .box.good li { color: #ddd; }
+  .box.good li::before { content: "✓"; position: absolute; left: 0; color: #fff; font-weight: 700; }
+  .arrow-big { font-size: 80px; text-align: center; color: var(--muted); }
+
+  /* requisitos */
+  .reqs { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 60px; margin-top: 64px; }
+  .req { display: grid; grid-template-columns: 46px 1fr; gap: 18px; align-items: start; padding: 22px 0; border-bottom: 1px solid var(--line); }
+  .req .ck { width: 40px; height: 40px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: 22px; font-weight: 700; }
+  .req b { font-size: 28px; font-weight: 600; display: block; }
+  .req span { font-size: 22px; color: var(--muted); display: block; margin-top: 6px; }
+
+  /* arquitetura */
+  .arch { position: relative; height: 720px; margin-top: 40px; }
+  .n { position: absolute; border: 2px solid var(--ink); border-radius: 18px; background: #fff; padding: 18px 22px; text-align: center; font-size: 26px; font-weight: 600; }
+  .n small { display: block; font-size: 18px; font-weight: 400; color: var(--muted); margin-top: 6px; }
+  .n.dark { background: var(--ink); color: #fff; }
+  .n.dark small { color: #bbb; }
+  .n.db { border-radius: 50% / 18%; }
+  .n.q { border-style: solid; border-width: 3px; }
+  .n.dlq { border-color: var(--err); color: var(--err); }
+  .n.ghost { border-style: dashed; color: var(--muted); }
+  svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  svg.wires path { fill: none; stroke: var(--ink); stroke-width: 3; marker-end: url(#a); }
+  svg.wires path.dash { stroke-dasharray: 8 8; stroke: #999; marker-end: url(#ag); }
+  svg.wires path.red { stroke: var(--err); stroke-dasharray: 8 8; marker-end: url(#ar); }
+  svg.wires text { font-family: Inter; font-size: 19px; fill: var(--muted); }
+
+  /* resiliência */
+  .res { margin-top: 56px; display: grid; gap: 18px; }
+  .row { display: grid; grid-template-columns: 520px 1fr; gap: 40px; padding: 22px 30px; border-radius: 16px; background: var(--soft); align-items: center; }
+  .row b { font-size: 28px; }
+  .row span { font-size: 25px; color: #333; }
+  .row.hl { background: var(--ink); }
+  .row.hl b, .row.hl span { color: #fff; }
+
+  /* fluxo de status */
+  .flow { display: flex; align-items: center; justify-content: center; gap: 30px; margin-top: 130px; }
+  .st { padding: 30px 44px; border-radius: 60px; font-size: 36px; font-weight: 700; border: 3px solid var(--ink); }
+  .st.done { background: var(--ink); color: #fff; }
+  .st.err { border-color: var(--err); color: var(--err); }
+  .fork { display: flex; flex-direction: column; gap: 40px; }
+  .ar { font-size: 50px; color: var(--muted); }
+  .notes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 30px; margin-top: 120px; }
+  .notes div { font-size: 23px; color: #333; line-height: 1.45; border-top: 4px solid var(--ink); padding-top: 18px; }
+  .notes b { display: block; font-size: 26px; margin-bottom: 8px; }
+
+  /* CI/CD */
+  .pipe { display: flex; align-items: stretch; gap: 0; margin-top: 70px; }
+  .stage { flex: 1; border: 2px solid var(--ink); border-radius: 18px; padding: 28px 24px; text-align: center; }
+  .stage b { font-size: 27px; display: block; }
+  .stage span { font-size: 19px; color: var(--muted); display: block; margin-top: 10px; line-height: 1.4; }
+  .stage.dark { background: var(--ink); color: #fff; }
+  .stage.dark span { color: #bbb; }
+  .conn { width: 46px; display: grid; place-items: center; font-size: 34px; color: var(--muted); }
+  .infra { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 60px; }
+  .card { background: var(--soft); border-radius: 22px; padding: 36px 42px; }
+  .card h3 { font-size: 30px; margin-bottom: 18px; }
+  .card li { list-style: none; font-size: 23px; line-height: 1.75; color: #333; }
+  .card code { font-family: "JetBrains Mono", monospace; font-size: 20px; background: #fff; padding: 3px 10px; border-radius: 6px; }
+
+  /* divisor demo */
+  .divider { background: var(--ink); color: #fff; display: flex; flex-direction: column; justify-content: center; }
+  .divider .kicker { color: #999; }
+  .divider h1 { font-size: 130px; }
+  .divider p { font-size: 32px; color: #bbb; margin-top: 30px; }
+
+  /* fim */
+  .next { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; margin-top: 70px; }
+  .next li { list-style: none; font-size: 28px; line-height: 1.5; padding: 12px 0; border-bottom: 1px solid var(--line); }
+</style>
+</head>
+<body>
+
+<!-- 01 capa -->
+<section class="slide cover" id="s01">
+  <img src="simbolo.png" alt="">
+  <div class="wm">ASTRA</div>
+  <div class="sub">CONNECT</div>
+  <div class="tag">Sistema de Processamento de Vídeos</div>
+  <div class="tag2">Hackathon FIAP X</div>
+</section>
+
+<!-- 02 problema -->
+<section class="slide" id="s02">
+  <div class="kicker">O ponto de partida</div>
+  <h2>Do protótipo para um produto</h2>
+  <div class="cols">
+    <div class="box bad">
+      <h3>Protótipo (monólito)</h3>
+      <ul>
+        <li>Um vídeo por vez</li>
+        <li>Pico de envios trava o servidor</li>
+        <li>Sem login e sem banco de dados</li>
+        <li>Erro no meio = vídeo perdido</li>
+        <li>Sem testes, sem pipeline</li>
+      </ul>
+    </div>
+    <div class="arrow-big">→</div>
+    <div class="box good">
+      <h3>ASTRA (microsserviços)</h3>
+      <ul>
+        <li>Vários vídeos em paralelo</li>
+        <li>Fila absorve os picos</li>
+        <li>Usuário e senha, dados persistidos</li>
+        <li>Nenhuma requisição se perde</li>
+        <li>Testes, CI/CD e monitoramento</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>ASTRA</span><span>01</span></div>
+</section>
+
+<!-- 03 requisitos -->
+<section class="slide" id="s03">
+  <div class="kicker">Requisitos</div>
+  <h2>Tudo o que foi pedido, atendido</h2>
+  <div class="reqs">
+    <div class="req"><div class="ck">✓</div><div><b>Vários vídeos ao mesmo tempo</b><span>N réplicas do processor consumindo a fila</span></div></div>
+    <div class="req"><div class="ck">✓</div><div><b>Persistência</b><span>PostgreSQL + Redis + volumes persistentes</span></div></div>
+    <div class="req"><div class="ck">✓</div><div><b>Não perder requisição em picos</b><span>Fila durável, confirms, ack manual, retry e DLQ</span></div></div>
+    <div class="req"><div class="ck">✓</div><div><b>Arquitetura escalável</b><span>Kubernetes com HPA (e KEDA pela fila)</span></div></div>
+    <div class="req"><div class="ck">✓</div><div><b>Usuário e senha</b><span>JWT + bcrypt; cada um só vê os próprios vídeos</span></div></div>
+    <div class="req"><div class="ck">✓</div><div><b>Testes</b><span>Jest com cobertura mínima + teste ponta a ponta</span></div></div>
+    <div class="req"><div class="ck">✓</div><div><b>Listagem de status</b><span>Tela que atualiza sozinha</span></div></div>
+    <div class="req"><div class="ck">✓</div><div><b>CI/CD</b><span>GitHub Actions até o deploy no cluster</span></div></div>
+    <div class="req"><div class="ck">✓</div><div><b>Notificação de erro</b><span>E-mail automático ao usuário</span></div></div>
+    <div class="req"><div class="ck">✓</div><div><b>Monitoramento</b><span>Prometheus + Grafana + New Relic</span></div></div>
+  </div>
+  <div class="foot"><span>ASTRA</span><span>02</span></div>
+</section>
+
+<!-- 04 arquitetura -->
+<section class="slide" id="s04">
+  <div class="kicker">Arquitetura</div>
+  <h2>Quem recebe não processa</h2>
+  <div class="arch">
+    <svg class="wires" viewBox="0 0 1640 720">
+      <defs>
+        <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#0a0a0a"/></marker>
+        <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#999"/></marker>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#c62839"/></marker>
+      </defs>
+      <!-- usuário → frontend → api -->
+      <path d="M150,250 L210,250"/>
+      <path d="M420,250 L478,250"/>
+      <!-- api → postgres / redis / volume -->
+      <path d="M560,310 L420,470"/>
+      <path d="M630,310 L605,470"/>
+      <path d="M710,310 L770,470"/>
+      <!-- api → fila -->
+      <path d="M790,250 L900,250"/>
+      <text x="800" y="232">publica</text>
+      <!-- fila → processors -->
+      <path d="M1130,230 L1270,110"/>
+      <path d="M1130,250 L1270,250"/>
+      <path d="M1130,270 L1270,390"/>
+      <text x="1135" y="135">consome</text>
+      <!-- fila → dlq -->
+      <path class="red" d="M1015,300 L1015,470"/>
+      <text x="1030" y="400" style="fill:#c62839">falhou 3x</text>
+      <!-- processors → email / volume / db -->
+      <path d="M1430,430 L1430,520"/>
+      <path class="dash" d="M1300,430 C1240,700 900,700 830,565"/>
+      <text x="1170" y="655">grava frames e zip</text>
+      <!-- monitoring -->
+      <path class="dash" d="M300,650 L440,650"/>
+    </svg>
+    <div class="n" style="left:0;top:205px;width:150px">Usuário</div>
+    <div class="n" style="left:210px;top:195px;width:210px">Frontend<small>React + nginx</small></div>
+    <div class="n dark" style="left:478px;top:180px;width:312px;padding:28px">API Service<small>login · upload · status · download</small></div>
+    <div class="n db" style="left:300px;top:470px;width:220px">PostgreSQL<small>usuários, vídeos</small></div>
+    <div class="n db" style="left:535px;top:470px;width:150px">Redis<small>cache</small></div>
+    <div class="n ghost" style="left:700px;top:470px;width:180px">Volume<small>vídeos e zips</small></div>
+    <div class="n q" style="left:900px;top:190px;width:230px">RabbitMQ<small>video.process (durável)</small></div>
+    <div class="n dlq" style="left:900px;top:470px;width:230px">DLQ<small>nada é descartado</small></div>
+    <div class="n dark" style="left:1270px;top:60px;width:330px">Processor #1<small>FFmpeg → frames → zip</small></div>
+    <div class="n dark" style="left:1270px;top:200px;width:330px">Processor #2</div>
+    <div class="n dark" style="left:1270px;top:340px;width:330px">Processor #N<small>escala com HPA / KEDA</small></div>
+    <div class="n" style="left:1330px;top:520px;width:200px">E-mail<small>em caso de erro</small></div>
+    <div class="n ghost" style="left:0;top:610px;width:300px">Prometheus + Grafana</div>
+    <div class="n ghost" style="left:440px;top:610px;width:400px">/metrics em todos os serviços</div>
+  </div>
+  <div class="foot"><span>ASTRA</span><span>03</span></div>
+</section>
+
+<!-- 05 resiliência -->
+<section class="slide" id="s05">
+  <div class="kicker">Resiliência</div>
+  <h2>Por que nenhuma requisição se perde</h2>
+  <div class="res">
+    <div class="row"><b>Pico de uploads</b><span>A API só grava e publica; a fila acumula e os workers escalam</span></div>
+    <div class="row"><b>RabbitMQ reinicia</b><span>Fila durável + mensagens persistentes + volume</span></div>
+    <div class="row"><b>Broker não confirmou</b><span>Publisher confirms: a API não diz "ok" sem a mensagem estar gravada</span></div>
+    <div class="row"><b>Worker cai no meio do vídeo</b><span>Sem ack, a mensagem volta e outra réplica processa</span></div>
+    <div class="row"><b>Deploy ou scale-down</b><span>SIGTERM: termina o vídeo atual antes de desligar</span></div>
+    <div class="row hl"><b>Banco fora do ar</b><span>3 tentativas com backoff (1s, 2s, 4s) → DLQ. Testado na prática.</span></div>
+    <div class="row"><b>Vídeo corrompido</b><span>Status ERRO com mensagem clara + e-mail ao usuário</span></div>
+  </div>
+  <div class="foot"><span>ASTRA</span><span>04</span></div>
+</section>
+
+<!-- 06 fluxo -->
+<section class="slide" id="s06">
+  <div class="kicker">Fluxo de um vídeo</div>
+  <h2>Do upload ao .zip</h2>
+  <div class="flow">
+    <div class="st">Na fila</div><div class="ar">→</div>
+    <div class="st">Processando</div><div class="ar">→</div>
+    <div class="fork"><div class="st done">Concluído</div><div class="st err">Erro + e-mail</div></div>
+  </div>
+  <div class="notes">
+    <div><b>1. Upload</b>A API salva o arquivo, grava no banco e publica na fila. Responde na hora.</div>
+    <div><b>2. Fila</b>Cada réplica pega um vídeo por vez (prefetch = 1).</div>
+    <div><b>3. Processamento</b>FFmpeg extrai 1 frame por segundo e gera o zip.</div>
+    <div><b>4. Entrega</b>Lista atualiza sozinha; só o dono baixa o zip.</div>
+  </div>
+  <div class="foot"><span>ASTRA</span><span>05</span></div>
+</section>
+
+<!-- 07 infra + ci/cd -->
+<section class="slide" id="s07">
+  <div class="kicker">Infraestrutura e qualidade</div>
+  <h2>Do commit ao cluster</h2>
+  <div class="pipe">
+    <div class="stage"><b>Testes</b><span>build TypeScript<br>Jest + cobertura mínima</span></div>
+    <div class="conn">›</div>
+    <div class="stage"><b>Validar infra</b><span>kustomize<br>docker compose</span></div>
+    <div class="conn">›</div>
+    <div class="stage dark"><b>E2E em Kubernetes</b><span>cluster kind no CI<br>smoke test completo</span></div>
+    <div class="conn">›</div>
+    <div class="stage"><b>Publicar</b><span>imagens no GHCR<br>:latest e :sha</span></div>
+    <div class="conn">›</div>
+    <div class="stage"><b>Deploy</b><span>kubectl set image<br>rollout status</span></div>
+  </div>
+  <div class="infra">
+    <div class="card">
+      <h3>Docker Compose</h3>
+      <ul>
+        <li>Ambiente completo com um comando</li>
+        <li><code>--scale processor-service=3</code></li>
+        <li>Mailpit, Prometheus e Grafana inclusos</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Kubernetes</h3>
+      <ul>
+        <li>Postgres e RabbitMQ com volume persistente</li>
+        <li>HPA na API (2–5) e no processor (2–10)</li>
+        <li>Probes, limites de recursos, KEDA opcional</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>ASTRA</span><span>06</span></div>
+</section>
+
+<!-- 08 demo -->
+<section class="slide divider" id="s08">
+  <div class="kicker">Demonstração</div>
+  <h1>Funcionando.</h1>
+  <p>3 réplicas do processor · 3 vídeos ao mesmo tempo · 1 deles corrompido</p>
+</section>
+
+<!-- 09 encerramento -->
+<section class="slide" id="s09">
+  <div class="kicker">Encerramento</div>
+  <h2>Resumo e próximos passos</h2>
+  <div class="next">
+    <ul>
+      <li>✓ Microsserviços com mensageria</li>
+      <li>✓ Vários vídeos em paralelo</li>
+      <li>✓ Nenhuma requisição perdida</li>
+      <li>✓ Escala automática no Kubernetes</li>
+      <li>✓ Testado, monitorado e com CI/CD</li>
+    </ul>
+    <ul style="color:#555">
+      <li>→ Armazenamento em S3</li>
+      <li>→ Upload direto com URL pré-assinada</li>
+      <li>→ Status em tempo real (WebSocket)</li>
+      <li>→ Reprocessar a DLQ pelo painel</li>
+    </ul>
+  </div>
+  <div class="foot"><span>github.com/guilherme-teixeira-gomes/astra-video-processing</span><span>OBRIGADO</span></div>
+</section>
+
+</body>
+</html>

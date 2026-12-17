@@ -1,0 +1,1 @@
+Este é o caminho de um vídeo: ele entra na fila, passa para processando e termina como concluído, ou como erro, com um e-mail para o usuário. A lista na tela se atualiza sozinha, e só o dono do vídeo consegue baixar o zip.

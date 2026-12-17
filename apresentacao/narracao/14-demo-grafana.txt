@@ -1,0 +1,1 @@
+E no Grafana, que já sobe configurado, acompanhamos as réplicas ativas, o tamanho da fila, os vídeos processados, os erros e o tempo de processamento.
